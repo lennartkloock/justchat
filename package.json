@@ -4,6 +4,9 @@
     "version": "0.0.1",
     "type": "module",
     "scripts": {
+        "build": "pnpm -r build",
+        "dev": "pnpm --filter './extensions/**' build && pnpm -r --parallel --filter './extensions/**' --filter justchat-web run '/^(watch|dev)$/'",
+        "check": "pnpm -r check",
         "lint": "prettier --check . && eslint .",
         "format": "prettier --write ."
     },
@@ -16,5 +19,10 @@
         "prettier": "^3.8.3",
         "prettier-plugin-svelte": "^4.1.0",
         "typescript-eslint": "^8.60.1"
+    },
+    "packageManager": "pnpm@12.29.0",
+    "engines": {
+        "node": ">=24",
+        "pnpm": ">=12"
     }
 }

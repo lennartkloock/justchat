@@ -12,16 +12,14 @@
         "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch"
     },
     "devDependencies": {
-        "@eslint/js": "^10.0.1",
         "@sveltejs/adapter-auto": "^8.0.0",
         "@sveltejs/kit": "^3.0.0",
         "@sveltejs/vite-plugin-svelte": "^7.2.0",
-        "@types/node": "^24",
+        "@types/node": "catalog:",
         "svelte": "^5.57.2",
         "svelte-check": "^4.6.0",
-        "typescript": "^6.0.3",
-        "typescript-eslint": "^8.60.1",
-        "vite": "^8.3.0",
+        "typescript": "catalog:",
+        "vite": "catalog:",
         "ts-extension": "workspace:*"
     },
     "imports": {

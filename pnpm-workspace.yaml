@@ -4,3 +4,7 @@ packages:
 engineStrict: true
 allowBuilds:
     esbuild: true
+catalog:
+    typescript: ^6.0.3
+    vite: ^8.3.0
+    "@types/node": ^24

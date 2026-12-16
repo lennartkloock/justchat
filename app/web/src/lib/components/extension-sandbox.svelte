@@ -1,17 +1,19 @@
 <script lang="ts">
     type ExtensionState = "idle" | "loaded";
 
-    let { id, code }: { id: string, code: string } = $props();
+    let { id, code }: { id: string; code: string } = $props();
 
     let state: ExtensionState = "idle";
     const channel = new MessageChannel();
     channel.port1.onmessage = onMessage;
 
     function makeSrc(code: string): string {
+        // replace script tags, otherwise the code would break
+        code = code.replace(/<\/script/gi, "<\\/script");
         const html = `<!doctype html>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; img-src data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
-<script type="module">${code}<\/script>`;
+<script type="module">${code}</${"script"}>`;
         return URL.createObjectURL(new Blob([html], { type: "text/html" }));
     }
 

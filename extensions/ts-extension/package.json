@@ -1,7 +1,17 @@
 {
     "name": "ts-extension",
-    "private": true,
-    "version": "0.0.1",
     "type": "module",
-    "main": "src/index.ts"
+    "version": "0.0.1",
+    "private": true,
+    "exports": "./dist/ts-extension.js",
+    "scripts": {
+        "build": "vite build",
+        "watch": "vite build --watch",
+        "check": "tsc --noEmit"
+    },
+    "devDependencies": {
+        "@types/node": "catalog:",
+        "typescript": "catalog:",
+        "vite": "catalog:"
+    }
 }
