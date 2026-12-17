@@ -1,5 +1,5 @@
 {
-    "name": "ts-extension",
+    "name": "@justchat/ts-extension",
     "type": "module",
     "private": true,
     "exports": {
@@ -11,6 +11,7 @@
         "check": "tsc --noEmit"
     },
     "devDependencies": {
+        "@justchat/proto": "workspace:*",
         "@types/node": "catalog:",
         "typescript": "catalog:",
         "vite": "catalog:"

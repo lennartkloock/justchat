@@ -1,4 +1,6 @@
 <script lang="ts">
+    import type { HostMessage } from "@justchat/proto";
+
     type ExtensionState = "idle" | "loaded";
 
     let { id, code }: { id: string; code: string } = $props();
@@ -20,9 +22,8 @@
     function iframeOnLoad(e: Event) {
         if (e.target instanceof HTMLIFrameElement && state === "idle") {
             URL.revokeObjectURL(e.target.src);
-            e.target.contentWindow?.postMessage({ type: "init" }, "*", [
-                channel.port2,
-            ]);
+            let msg: HostMessage = { type: "init" };
+            e.target.contentWindow?.postMessage(msg, "*", [channel.port2]);
             state = "loaded";
         }
     }

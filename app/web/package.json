@@ -1,5 +1,5 @@
 {
-    "name": "justchat-web",
+    "name": "@justchat/web",
     "private": true,
     "version": "0.0.1",
     "type": "module",
@@ -20,7 +20,8 @@
         "svelte-check": "^4.6.0",
         "typescript": "catalog:",
         "vite": "catalog:",
-        "ts-extension": "workspace:*"
+        "@justchat/proto": "workspace:*",
+        "@justchat/ts-extension": "workspace:*"
     },
     "imports": {
         "#lib": "./src/lib/index.js",

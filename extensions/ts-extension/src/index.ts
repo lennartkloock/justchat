@@ -8,5 +8,5 @@ export function test() {
 window.onmessage = (msg) => {
     console.log(msg);
     test();
-    msg.ports[0]?.postMessage("init back");
+    msg.ports[0]?.postMessage({ type: "init-resp" });
 };

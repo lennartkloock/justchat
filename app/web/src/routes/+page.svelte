@@ -1,6 +1,6 @@
 <script lang="ts">
-    import extCode from "ts-extension/index.js?raw";
-    import manifest from "ts-extension/manifest.json";
+    import extCode from "@justchat/ts-extension/index.js?raw";
+    import manifest from "@justchat/ts-extension/manifest.json";
     import ExtensionSandbox from "#lib/components/extension-sandbox.svelte";
 </script>
 

@@ -1,11 +1,10 @@
 {
     "name": "justchat",
     "private": true,
-    "version": "0.0.1",
     "type": "module",
     "scripts": {
         "build": "pnpm -r build",
-        "dev": "pnpm --filter './extensions/**' build && pnpm -r --parallel --filter './extensions/**' --filter justchat-web run '/^(watch|dev)$/'",
+        "dev": "pnpm -r --filter '!./app/web' build && pnpm -r --parallel --filter './extensions/**' --filter './app/**' run '/^(watch|dev)$/'",
         "check": "pnpm -r check",
         "lint": "prettier --check . && eslint .",
         "format": "prettier --write ."
