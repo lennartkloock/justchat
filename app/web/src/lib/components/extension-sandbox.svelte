@@ -1,13 +1,34 @@
 <script lang="ts">
-    import type { HostMessage } from "@justchat/proto";
+    import type {
+        ExtensionMessage,
+        HostMessage,
+        Manifest,
+    } from "@justchat/proto";
 
-    type ExtensionState = "idle" | "loaded";
+    let {
+        manifestUrl,
+        codeUrl,
+        onMessage,
+    }: {
+        manifestUrl: string | URL;
+        codeUrl: string | URL;
+        onMessage?: (msg: ExtensionMessage) => void;
+    } = $props();
 
-    let { id, code }: { id: string; code: string } = $props();
+    async function loadExtension(
+        manifestUrl: string | URL,
+        codeUrl: string | URL,
+    ) {
+        const manifest: Manifest = await fetch(manifestUrl).then((r) =>
+            r.json(),
+        );
+        const code = await fetch(codeUrl).then((r) => r.text());
 
-    let state: ExtensionState = "idle";
-    const channel = new MessageChannel();
-    channel.port1.onmessage = onMessage;
+        return {
+            manifest,
+            code,
+        };
+    }
 
     function makeSrc(code: string): string {
         // replace script tags, otherwise the code would break
@@ -19,27 +40,33 @@
         return URL.createObjectURL(new Blob([html], { type: "text/html" }));
     }
 
+    const channel = new MessageChannel();
+    channel.port1.onmessage = onIframeMessage;
+
     function iframeOnLoad(e: Event) {
-        if (e.target instanceof HTMLIFrameElement && state === "idle") {
-            URL.revokeObjectURL(e.target.src);
-            let msg: HostMessage = { type: "init" };
-            e.target.contentWindow?.postMessage(msg, "*", [channel.port2]);
-            state = "loaded";
+        if (!(e.target instanceof HTMLIFrameElement)) {
+            return;
         }
+
+        URL.revokeObjectURL(e.target.src);
+        let msg: HostMessage = { type: "init" };
+        e.target.contentWindow?.postMessage(msg, "*", [channel.port2]);
     }
 
-    function onMessage(e: MessageEvent) {
-        console.log("received from extension", e);
+    function onIframeMessage(e: MessageEvent) {
+        onMessage?.(e.data);
     }
 </script>
 
-<iframe
-    class="extension-iframe"
-    title="Extension {id}"
-    src={makeSrc(code)}
-    sandbox="allow-scripts"
-    onload={iframeOnLoad}
-></iframe>
+{#await loadExtension(manifestUrl, codeUrl) then { manifest, code }}
+    <iframe
+        class="extension-iframe"
+        title={manifest.name}
+        src={makeSrc(code)}
+        sandbox="allow-scripts"
+        onload={iframeOnLoad}
+    ></iframe>
+{/await}
 
 <style>
     .extension-iframe {

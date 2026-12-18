@@ -1,3 +1,8 @@
+export interface Manifest {
+    name: string;
+    version: string;
+}
+
 export type HostMessageType = "init";
 
 /**
@@ -5,4 +10,15 @@ export type HostMessageType = "init";
  */
 export interface HostMessage {
     type: HostMessageType;
+}
+
+export type ExtensionMessage = {
+    type: "chat_message";
+    message: ChatMessage;
+};
+
+export interface ChatMessage {
+    id: string;
+    author: string;
+    text: string;
 }

@@ -1,9 +1,24 @@
 <script lang="ts">
-    import extCode from "@justchat/ts-extension/index.js?raw";
-    import manifest from "@justchat/ts-extension/manifest.json";
+    import twitchManifestUrl from "@justchat/twitch-extension/manifest.json?url";
+    import twitchCodeUrl from "@justchat/twitch-extension/index.js?url";
     import ExtensionSandbox from "#lib/components/extension-sandbox.svelte";
+    import type { ChatMessage, ExtensionMessage } from "@justchat/proto";
+
+    let chat: ChatMessage[] = $state([]);
+
+    function onExtensionMessage(msg: ExtensionMessage) {
+        if (msg.type === "chat_message") {
+            chat.push(msg.message);
+        }
+    }
 </script>
 
-<h1>Test Page for {manifest.name}</h1>
+<ExtensionSandbox
+    manifestUrl={twitchManifestUrl}
+    codeUrl={twitchCodeUrl}
+    onMessage={onExtensionMessage}
+/>
 
-<ExtensionSandbox id="test" code={extCode} />
+{#each chat as msg (msg.id)}
+    <p>{msg.author}: {msg.text}</p>
+{/each}

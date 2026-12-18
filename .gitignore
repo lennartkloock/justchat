@@ -5,7 +5,7 @@ node_modules
 .vercel
 .netlify
 .wrangler
-/build
+/app/web/build
 /app/web/.svelte-kit
 /extensions/**/dist
 

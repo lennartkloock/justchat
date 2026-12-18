@@ -12,16 +12,16 @@
         "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch"
     },
     "devDependencies": {
-        "@sveltejs/adapter-auto": "^8.0.0",
+        "@justchat/proto": "workspace:*",
+        "@justchat/twitch-extension": "workspace:*",
+        "@sveltejs/adapter-static": "^4.0.1",
         "@sveltejs/kit": "^3.0.0",
         "@sveltejs/vite-plugin-svelte": "^7.2.0",
         "@types/node": "catalog:",
         "svelte": "^5.57.2",
         "svelte-check": "^4.6.0",
         "typescript": "catalog:",
-        "vite": "catalog:",
-        "@justchat/proto": "workspace:*",
-        "@justchat/ts-extension": "workspace:*"
+        "vite": "catalog:"
     },
     "imports": {
         "#lib": "./src/lib/index.js",

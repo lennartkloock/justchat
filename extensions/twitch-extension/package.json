@@ -1,5 +1,5 @@
 {
-    "name": "@justchat/ts-extension",
+    "name": "@justchat/twitch-extension",
     "type": "module",
     "private": true,
     "exports": {
