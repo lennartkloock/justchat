@@ -1,4 +1,6 @@
 {
+    "manifestVersion": 1,
+    "id": "builtin-twitch",
     "name": "Twitch Extension",
     "version": "0.0.1"
 }

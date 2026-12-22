@@ -1,24 +1,40 @@
 <script lang="ts">
-    import twitchManifestUrl from "@justchat/twitch-extension/manifest.json?url";
-    import twitchCodeUrl from "@justchat/twitch-extension/index.js?url";
-    import ExtensionSandbox from "#lib/components/extension-sandbox.svelte";
-    import type { ChatMessage, ExtensionMessage } from "@justchat/proto";
+    import { extensions } from "#lib/extensions.svelte.ts";
 
-    let chat: ChatMessage[] = $state([]);
+    // let chatId = $state("");
 
-    function onExtensionMessage(msg: ExtensionMessage) {
-        if (msg.type === "chat_message") {
-            chat.push(msg.message);
-        }
-    }
+    // let messages = $state<ChatMessage[]>([]);
+
+    // function onSubmit() {
+    //     const channel = new MessageChannel();
+    //     channel.port1.onmessage = (e) => {
+    //         const data: ExtensionChatMessage = e.data;
+    //         if (data.type === "chat_message") {
+    //             messages.push(data.message);
+    //         }
+    //     };
+    //     if (chatId) {
+    //         twitch?.addChat(chatId, channel.port2);
+    //     }
+    //     chatId = "";
+    // }
 </script>
 
-<ExtensionSandbox
-    manifestUrl={twitchManifestUrl}
-    codeUrl={twitchCodeUrl}
-    onMessage={onExtensionMessage}
-/>
+<ul>
+    {#each Object.values(extensions) as ext}
+        <li>{ext.installationId}: {ext.manifestUrl}</li>
+    {/each}
+</ul>
 
-{#each chat as msg (msg.id)}
-    <p>{msg.author}: {msg.text}</p>
-{/each}
+<!--
+<form onsubmit={onSubmit}>
+    <input type="text" bind:value={chatId} />
+    <button type="submit">Submit</button>
+</form>
+
+<ul>
+    {#each messages as message (message.id)}
+        <li>{message.author}: {message.text}</li>
+    {/each}
+</ul>
+-->

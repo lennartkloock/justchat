@@ -1,36 +1,34 @@
 <script lang="ts">
+    import type { Extension } from "#lib/extensions.svelte.ts";
     import type {
         ExtensionMessage,
         HostMessage,
-        Manifest,
     } from "@justchat/proto";
 
     let {
-        manifestUrl,
-        codeUrl,
-        onMessage,
+        extension,
     }: {
-        manifestUrl: string | URL;
-        codeUrl: string | URL;
-        onMessage?: (msg: ExtensionMessage) => void;
+        extension: Extension;
     } = $props();
 
-    async function loadExtension(
-        manifestUrl: string | URL,
-        codeUrl: string | URL,
-    ) {
-        const manifest: Manifest = await fetch(manifestUrl).then((r) =>
-            r.json(),
-        );
-        const code = await fetch(codeUrl).then((r) => r.text());
+    let render = $state(extension.enabled);
 
-        return {
-            manifest,
-            code,
-        };
-    }
+    $effect(() => {
+        if (extension.enabled) {
+            render = true;
+        } else {
+            channel?.port1.postMessage({ type: "terminate" }, []);
+            // timeout of 5 seconds
+            const timeout = setTimeout(() => (render = false), 5000);
+            return () => {
+                clearTimeout(timeout);
+            };
+        }
+    });
 
-    function makeSrc(code: string): string {
+    let loadCode = $derived(fetch(extension.codeUrl).then((r) => r.text()));
+
+    function makeIframeSrc(code: string): string {
         // replace script tags, otherwise the code would break
         code = code.replace(/<\/script/gi, "<\\/script");
         const html = `<!doctype html>
@@ -40,8 +38,7 @@
         return URL.createObjectURL(new Blob([html], { type: "text/html" }));
     }
 
-    const channel = new MessageChannel();
-    channel.port1.onmessage = onIframeMessage;
+    let channel: MessageChannel | undefined = undefined;
 
     function iframeOnLoad(e: Event) {
         if (!(e.target instanceof HTMLIFrameElement)) {
@@ -49,24 +46,43 @@
         }
 
         URL.revokeObjectURL(e.target.src);
-        let msg: HostMessage = { type: "init" };
-        e.target.contentWindow?.postMessage(msg, "*", [channel.port2]);
+
+        channel = new MessageChannel();
+        channel.port1.onmessage = onExtensionMessage;
+        e.target.contentWindow?.postMessage({ type: "init" }, "*", [
+            channel.port2,
+        ]);
     }
 
-    function onIframeMessage(e: MessageEvent) {
-        onMessage?.(e.data);
+    function onExtensionMessage(e: MessageEvent<ExtensionMessage>) {
+        if (e.data.type === "fetch") {
+            // TODO
+        } else if (e.data.type === "storeSecret") {
+            // TODO
+        } else if (e.data.type === "deleteSecret") {
+            // TODO
+        } else if (e.data.type === "terminated") {
+            render = false;
+        }
+    }
+
+    export function addChat(chatId: string, port: MessagePort) {
+        const msg: HostMessage = { type: "addChat", chatId };
+        channel?.port1.postMessage(msg, [port]);
     }
 </script>
 
-{#await loadExtension(manifestUrl, codeUrl) then { manifest, code }}
-    <iframe
-        class="extension-iframe"
-        title={manifest.name}
-        src={makeSrc(code)}
-        sandbox="allow-scripts"
-        onload={iframeOnLoad}
-    ></iframe>
-{/await}
+{#if render}
+    {#await loadCode then code}
+        <iframe
+            class="extension-iframe"
+            title={extension.manifest.name}
+            src={makeIframeSrc(code)}
+            sandbox="allow-scripts"
+            onload={iframeOnLoad}
+        ></iframe>
+    {/await}
+{/if}
 
 <style>
     .extension-iframe {

@@ -1,29 +1,26 @@
-import { type ExtensionMessage, type HostMessage } from "@justchat/proto";
+import {
+    registerMessageHandler,
+    type ExtensionChatMessage,
+} from "@justchat/proto";
 
-let sink: MessagePort | undefined = undefined;
+registerMessageHandler(onInit, onAddChat);
 
-window.onmessage = (msg) => {
-    // Ignore messages that are not received from the host
-    if (msg.source !== window.parent) {
-        return;
-    }
+function onInit(_port: MessagePort) {
+    console.log("Twitch Extension initialized");
+}
 
-    const data: HostMessage = msg.data;
-    if (data.type === "init") {
-        sink = msg.ports[0];
-        onInit();
-    }
-};
-
-function onInit() {
+function onAddChat(chatId: string, port: MessagePort) {
     let n = 0;
-
     setInterval(() => {
-        const msg: ExtensionMessage = {
-            type: "chat_message",
-            message: { id: n.toString(), author: "Test", text: "text " + n },
+        const msg: ExtensionChatMessage = {
+            type: "chatMessage",
+            message: {
+                id: `${chatId}${n}`,
+                author: chatId,
+                text: "text " + n,
+            },
         };
-        sink?.postMessage(msg);
+        port.postMessage(msg);
         n++;
     }, 1000);
 }
