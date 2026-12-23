@@ -1,32 +1,18 @@
 <script lang="ts">
-    import type { Extension } from "#lib/extensions.svelte.ts";
-    import type {
-        ExtensionMessage,
-        HostMessage,
-    } from "@justchat/proto";
+    import type { Manifest } from "@justchat/proto";
 
     let {
-        extension,
+        manifest,
+        codeUrl,
+        connect,
     }: {
-        extension: Extension;
+        manifest: Manifest;
+        codeUrl: string;
+        connect?: () => MessagePort;
     } = $props();
 
-    let render = $state(extension.enabled);
-
-    $effect(() => {
-        if (extension.enabled) {
-            render = true;
-        } else {
-            channel?.port1.postMessage({ type: "terminate" }, []);
-            // timeout of 5 seconds
-            const timeout = setTimeout(() => (render = false), 5000);
-            return () => {
-                clearTimeout(timeout);
-            };
-        }
-    });
-
-    let loadCode = $derived(fetch(extension.codeUrl).then((r) => r.text()));
+    let iframeLoaded = false;
+    let loadCode = $derived(fetch(codeUrl).then((r) => r.text()));
 
     function makeIframeSrc(code: string): string {
         // replace script tags, otherwise the code would break
@@ -38,51 +24,29 @@
         return URL.createObjectURL(new Blob([html], { type: "text/html" }));
     }
 
-    let channel: MessageChannel | undefined = undefined;
-
     function iframeOnLoad(e: Event) {
-        if (!(e.target instanceof HTMLIFrameElement)) {
-            return;
-        }
+        if (!(e.target instanceof HTMLIFrameElement)) return;
+        if (iframeLoaded) return;
 
         URL.revokeObjectURL(e.target.src);
 
-        channel = new MessageChannel();
-        channel.port1.onmessage = onExtensionMessage;
-        e.target.contentWindow?.postMessage({ type: "init" }, "*", [
-            channel.port2,
-        ]);
-    }
-
-    function onExtensionMessage(e: MessageEvent<ExtensionMessage>) {
-        if (e.data.type === "fetch") {
-            // TODO
-        } else if (e.data.type === "storeSecret") {
-            // TODO
-        } else if (e.data.type === "deleteSecret") {
-            // TODO
-        } else if (e.data.type === "terminated") {
-            render = false;
+        const port = connect?.();
+        if (port) {
+            e.target.contentWindow?.postMessage({ type: "init" }, "*", [port]);
         }
-    }
-
-    export function addChat(chatId: string, port: MessagePort) {
-        const msg: HostMessage = { type: "addChat", chatId };
-        channel?.port1.postMessage(msg, [port]);
+        iframeLoaded = true;
     }
 </script>
 
-{#if render}
-    {#await loadCode then code}
-        <iframe
-            class="extension-iframe"
-            title={extension.manifest.name}
-            src={makeIframeSrc(code)}
-            sandbox="allow-scripts"
-            onload={iframeOnLoad}
-        ></iframe>
-    {/await}
-{/if}
+{#await loadCode then code}
+    <iframe
+        class="extension-iframe"
+        title={manifest.name}
+        src={makeIframeSrc(code)}
+        sandbox="allow-scripts"
+        onload={iframeOnLoad}
+    ></iframe>
+{/await}
 
 <style>
     .extension-iframe {

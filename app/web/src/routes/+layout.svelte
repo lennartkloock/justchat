@@ -11,8 +11,14 @@
     <link rel="icon" href={favicon} />
 </svelte:head>
 
-{#each Object.values(extensions) as ext (ext.installationId)}
-    <ExtensionSandbox extension={ext} />
+{#each extensions.values() as ext (ext.installationId)}
+    {#if ext.isAlive}
+        <ExtensionSandbox
+            manifest={ext.manifest}
+            codeUrl={ext.codeUrl}
+            connect={() => ext.connect()}
+        />
+    {/if}
 {/each}
 
 {@render children()}

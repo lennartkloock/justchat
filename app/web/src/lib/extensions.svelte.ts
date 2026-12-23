@@ -1,35 +1,147 @@
-import twitchManifestUrl from "@justchat/twitch-extension/manifest.json?url";
+import twitchManifest from "@justchat/twitch-extension/manifest.json";
 import twitchCodeUrl from "@justchat/twitch-extension/index.js?url";
-import type { Manifest } from "@justchat/proto";
+import type { ExtensionMessage, HostMessage, Manifest } from "@justchat/proto";
+import { SvelteMap } from "svelte/reactivity";
 
 const LOCAL_STORAGE_KEY = "justchat-extensions";
+const KILL_TIMEOUT_MS = 5000;
 
-async function defaultExtensions(): Promise<ExtensionsMap> {
-    return arrIntoMap([
-        await makeEntry(twitchManifestUrl, twitchCodeUrl),
-    ]);
+function defaultExtensions(): ExtensionsMap {
+    const arr = [new Extension(twitchManifest, twitchCodeUrl)];
+    return new SvelteMap(arr.map((e) => [e.installationId, e]));
 }
 
-export interface Extension {
-    installationId: string;
-    enabled: boolean;
-    manifest: Manifest;
-    codeUrl: string;
+/**
+ * `initializing` - the init message wasn't sent yet
+ * `running` - the init message was sent and the channel is established
+ * `terminating` - the terminate message was sent and the host is waiting for the terminated confirmation
+ * `terminated` - the extensions terminated successfully
+ * `killed` - the extension was killed because it took too long to confirm termination
+ */
+export type ExtensionStatus =
+    "initializing" | "running" | "terminating" | "terminated" | "killed";
+
+export class Extension {
+    readonly installationId: string;
+    status = $state<ExtensionStatus>("terminated");
+    #port?: MessagePort;
+    #killTimeout?: ReturnType<typeof setTimeout>;
+
+    constructor(
+        readonly manifest: Manifest,
+        readonly codeUrl: string,
+        installationId?: string,
+        enabled = true,
+    ) {
+        if (manifest.manifestVersion !== 1) {
+            throw new Error("unsupported manifest version");
+        }
+        this.installationId = installationId ?? crypto.randomUUID();
+        if (enabled) {
+            this.status = "initializing";
+        }
+    }
+    toStored(): StoredExtension {
+        return {
+            installationId: this.installationId,
+            manifest: this.manifest,
+            enabled: this.enabled,
+            codeUrl: this.codeUrl,
+        };
+    }
+    get enabled() {
+        return this.status === "initializing" || this.status === "running";
+    }
+    get isAlive() {
+        return this.enabled || this.status === "terminating";
+    }
+    enable() {
+        if (this.isAlive) {
+            return;
+        }
+        this.status = "initializing";
+        save(extensions);
+    }
+    disable() {
+        if (!this.enabled) {
+            // already terminating, terminated or killed
+            return;
+        }
+        if (!this.#port) {
+            // if it's still initializing and there is no channel yet
+            this.#stop("terminated");
+            return;
+        }
+
+        this.status = "terminating";
+        this.#port.postMessage({
+            type: "terminate",
+        } satisfies HostMessage);
+        this.#killTimeout = setTimeout(
+            () => this.#stop("killed"),
+            KILL_TIMEOUT_MS,
+        );
+        save(extensions);
+    }
+    #stop(cause: "terminated" | "killed") {
+        clearTimeout(this.#killTimeout);
+        this.#port?.close();
+        this.#port = undefined;
+        this.status = cause;
+        save(extensions);
+    }
+    connect(): MessagePort {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = (e) => this.#onMessage(e.data);
+        this.#port = channel.port1;
+        this.status = "running";
+        return channel.port2;
+    }
+    #onMessage(msg: ExtensionMessage) {
+        switch (msg.type) {
+            case "terminated":
+                this.#stop("terminated");
+                break;
+            case "fetch":
+            case "storeSecret":
+            case "deleteSecret":
+                // TODO
+                break;
+        }
+    }
 }
 
-type ExtensionsMap = { [installtionId: string]: Extension };
+type ExtensionsMap = SvelteMap<string, Extension>;
 
 interface StoredExtensions {
     version: 1;
-    data: Extension[];
+    data: StoredExtension[];
 }
 
-function arrIntoMap(arr: Extension[]): ExtensionsMap {
-    const map: ExtensionsMap = {};
-    for (const ext of arr) {
-        map[ext.installationId] = ext;
-    }
-    return map;
+interface StoredExtension {
+    installationId: string;
+    manifest: Manifest;
+    enabled: boolean;
+    codeUrl: string;
+}
+
+function storedIntoMap(stored: StoredExtensions): ExtensionsMap {
+    // storage version upgrade logic
+    const arr = stored.data.flatMap((e) => {
+        try {
+            const ext = new Extension(
+                e.manifest,
+                e.codeUrl,
+                e.installationId,
+                e.enabled,
+            );
+            return [[e.installationId, ext] satisfies [string, Extension]];
+        } catch (err) {
+            console.error("skipping invalid extension", e.installationId, err);
+            return [];
+        }
+    });
+    return new SvelteMap(arr);
 }
 
 function load(): ExtensionsMap | null {
@@ -37,56 +149,41 @@ function load(): ExtensionsMap | null {
     if (!data) {
         return null;
     }
-    const dataJson: StoredExtensions = JSON.parse(data);
 
-    const map = arrIntoMap(dataJson.data);
-    // storage version upgrade logic
-    return map;
+    try {
+        return storedIntoMap(JSON.parse(data));
+    } catch (e) {
+        console.error("failed to parse stored extensions", e);
+        return null;
+    }
 }
 
 function save(data: ExtensionsMap) {
     const stored: StoredExtensions = {
         version: 1,
-        data: Object.values(data),
+        data: data
+            .values()
+            .map((e) => e.toStored())
+            .toArray(),
     };
     window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(stored));
 }
 
-async function makeEntry(manifestUrl: string, codeUrl: string): Promise<Extension> {
-    const manifest = await fetch(manifestUrl).then(r => r.json());
-
-    return {
-        installationId: window.crypto.randomUUID(),
-        enabled: true,
-        manifest,
-        codeUrl,
-    };
-}
-
-export const extensions = $state(load() ?? await defaultExtensions());
+export const extensions = load() ?? defaultExtensions();
 
 export async function installExtension(
     manifestUrl: string,
     codeUrl: string,
 ): Promise<Extension> {
-    const extension = await makeEntry(manifestUrl, codeUrl);
-    const existingEntry = Object.values(extensions).find(e => e.manifest.id === extension.manifest.id);
+    const manifest = await fetch(manifestUrl).then((r) => r.json());
+    const newExt = new Extension(manifest, codeUrl);
+    const existingEntry = extensions
+        .values()
+        .find((e) => e.manifest.id === newExt.manifest.id);
     if (existingEntry) {
         return existingEntry;
     }
-    extensions[extension.installationId] = extension;
+    extensions.set(newExt.installationId, newExt);
     save(extensions);
-    return extension;
-}
-
-export function setExtensionEnabled(installationId: string, enabled: boolean) {
-    if (extensions[installationId]) {
-        extensions[installationId].enabled = enabled;
-    }
-    save(extensions);
-}
-
-export function uninstallExtension(installationId: string) {
-    delete extensions[installationId];
-    save(extensions);
+    return newExt;
 }

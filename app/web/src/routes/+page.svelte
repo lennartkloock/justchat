@@ -21,8 +21,11 @@
 </script>
 
 <ul>
-    {#each Object.values(extensions) as ext}
-        <li>{ext.installationId}: {ext.manifestUrl}</li>
+    {#each extensions.values() as ext (ext.installationId)}
+        <li>
+            {ext.manifest.id}v{ext.manifest.version}: {ext.manifest.name},
+            status: {ext.status}
+        </li>
     {/each}
 </ul>
 

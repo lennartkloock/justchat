@@ -1,5 +1,5 @@
 export interface Manifest {
-    manifestVersion: 1;
+    manifestVersion: number;
     id: string;
     name: string;
     version: string;
