@@ -9,6 +9,7 @@
 
 <svelte:head>
     <link rel="icon" href={favicon} />
+    <meta http-equiv="content-security-policy" content="frame-src blob:">
 </svelte:head>
 
 {#each extensions.values() as ext (ext.installationId)}

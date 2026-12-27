@@ -1,13 +1,20 @@
 import twitchManifest from "@justchat/twitch-extension/manifest.json";
 import twitchCodeUrl from "@justchat/twitch-extension/index.js?url";
-import type { ExtensionMessage, HostMessage, Manifest } from "@justchat/proto";
+import {
+    type ExtensionMessage,
+    type HostMessage,
+    type Manifest,
+} from "@justchat/proto";
 import { SvelteMap } from "svelte/reactivity";
+import { executeFetch } from "./extension-api";
 
 const LOCAL_STORAGE_KEY = "justchat-extensions";
 const KILL_TIMEOUT_MS = 5000;
+const ALLOWED_ORIGIN_PATTERN = /^(https|wss):\/\/[a-z0-9.-]+(:\d+)?$/;
+const BUILTINS = [{ manifest: twitchManifest, codeUrl: twitchCodeUrl }];
 
 function defaultExtensions(): ExtensionsMap {
-    const arr = [new Extension(twitchManifest, twitchCodeUrl)];
+    const arr = BUILTINS.map((e) => new Extension(e.manifest, e.codeUrl));
     return new SvelteMap(arr.map((e) => [e.installationId, e]));
 }
 
@@ -36,6 +43,10 @@ export class Extension {
         if (manifest.manifestVersion !== 1) {
             throw new Error("unsupported manifest version");
         }
+        if (manifest.allowedOrigins && !manifest.allowedOrigins.every((o) => ALLOWED_ORIGIN_PATTERN.test(o))) {
+            throw new Error("invalid allowed origin");
+        }
+
         this.installationId = installationId ?? crypto.randomUUID();
         if (enabled) {
             this.status = "initializing";
@@ -103,11 +114,17 @@ export class Extension {
                 this.#stop("terminated");
                 break;
             case "fetch":
+                executeFetch(this, msg.command);
+                break;
             case "storeSecret":
             case "deleteSecret":
                 // TODO
                 break;
         }
+    }
+    sendMessage(msg: HostMessage) {
+        const transfer = msg.type === "fetchResponse" ? [msg.response.body] : [];
+        this.#port?.postMessage(msg, transfer);
     }
 }
 
@@ -129,9 +146,10 @@ function storedIntoMap(stored: StoredExtensions): ExtensionsMap {
     // storage version upgrade logic
     const arr = stored.data.flatMap((e) => {
         try {
+            const builtin = BUILTINS.find((b) => b.manifest.id === e.manifest.id);
             const ext = new Extension(
-                e.manifest,
-                e.codeUrl,
+                builtin?.manifest ?? e.manifest,
+                builtin?.codeUrl ?? e.codeUrl,
                 e.installationId,
                 e.enabled,
             );

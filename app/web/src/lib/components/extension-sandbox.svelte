@@ -14,12 +14,13 @@
     let iframeLoaded = false;
     let loadCode = $derived(fetch(codeUrl).then((r) => r.text()));
 
-    function makeIframeSrc(code: string): string {
+    function makeIframeSrc(code: string, allowedOrigins?: string[]): string {
+        const connectSrc = allowedOrigins?.join(" ") || "'none'";
         // replace script tags, otherwise the code would break
         code = code.replace(/<\/script/gi, "<\\/script");
         const html = `<!doctype html>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; img-src data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src ${connectSrc}; script-src 'unsafe-inline'; img-src data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
 <script type="module">${code}</${"script"}>`;
         return URL.createObjectURL(new Blob([html], { type: "text/html" }));
     }
